@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌮</text></svg>">
+    <title>Sazón Mexicano POS - Cloud</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .active-btn { border-bottom: 4px solid #b91c1c; color: #b91c1c; background: #fff1f2; }
+        .mesa-disponible { background: #f0fdf4; border: 2px solid #22c55e; color: #166534; cursor: pointer; transition: all 0.2s; }
+        .mesa-ocupada { background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; cursor: pointer; }
+        
+        /* Estilos de Impresión */
+        @media print {
+            body * { visibility: hidden; }
+            #area-impresion, #area-impresion * { visibility: visible; }
+            #area-impresion {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                display: block !important;
+                background: white;
+                color: black;
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-stone-100 min-h-screen font-serif">
+
+    <nav class="bg-white border-b shadow-sm sticky top-0 z-50 no-print">
+        <div class="flex justify-around max-w-6xl mx-auto text-[10px] md:text-xs font-bold uppercase overflow-x-auto">
+            <button id="btn-servicio" onclick="showTab('servicio')" class="p-4 tab-btn active-btn">🛒 Piso</button>
+            <button id="btn-carta" onclick="showTab('carta')" class="p-4 tab-btn">📖 Carta</button>
+            <button id="btn-cocina" onclick="showTab('cocina')" class="p-4 tab-btn relative">👨‍🍳 Cocina <span id="badge-cocina" class="bg-red-600 text-white rounded-full px-1.5 ml-1">0</span></button>
+            <button id="btn-barra" onclick="showTab('barra')" class="p-4 tab-btn relative">🍹 Barra <span id="badge-barra" class="bg-blue-600 text-white rounded-full px-1.5 ml-1">0</span></button>
+            <button id="btn-cuentas" onclick="showTab('cuentas')" class="p-4 tab-btn">💵 Caja</button>
+            <button id="btn-reportes" onclick="showTab('reportes')" class="p-4 tab-btn">📊 Reportes</button>
+        </div>
+    </nav>
+
+    <main class="p-4 max-w-7xl mx-auto no-print">
+        <section id="servicio" class="tab-content active">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2">
+                    <input type="text" id="nombre-mesero" placeholder="Nombre del Mesero..." class="border p-2 rounded-lg mb-4 w-full md:w-64 bg-white shadow-sm">
+                    <div id="mapa-mesas" class="grid grid-cols-5 gap-4"></div>
+                    
+                    <div id="area-pedido" class="hidden mt-6 border-t-2 border-stone-300 pt-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 id="titulo-mesa" class="text-2xl font-bold text-red-800 italic uppercase"></h3>
+                            <button onclick="cerrarPedido()" class="text-xs text-stone-400 underline uppercase">Cancelar selección</button>
+                        </div>
+                        <div id="contenedor-menu" class="grid grid-cols-2 md:grid-cols-4 gap-2"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-3xl shadow-xl border-t-8 border-red-800 h-fit sticky top-24">
+                    <h3 class="font-black text-stone-800 mb-2 uppercase text-sm italic">Comanda Actual</h3>
+                    <div id="comanda-lista" class="space-y-2 mb-4 min-h-[150px] max-h-[300px] overflow-y-auto text-[11px] italic border-b pb-2"></div>
+                    <div class="flex justify-between text-2xl font-black text-red-900 pt-2"><span>Total</span><span id="total-display">$0.00</span></div>
+                    <button id="btn-enviar" onclick="enviarPedido()" disabled class="w-full mt-4 bg-stone-300 text-white py-4 rounded-xl font-bold uppercase shadow-lg transition-all">Enviar a Producción</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="carta" class="tab-content">
+            <div class="max-w-4xl mx-auto bg-white p-8 shadow-2xl rounded-sm border-8 border-double border-stone-200">
+                <div class="text-center border-b-2 border-stone-800 pb-6 mb-8">
+                    <h1 class="text-5xl font-black text-red-900 italic">SAZÓN MEXICANO</h1>
+                    <p class="text-lg tracking-widest uppercase font-bold text-stone-600">Cocina tradicional mexicana</p>
+                </div>
+                <div id="menu-visual-completo" class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8"></div>
+            </div>
+        </section>
+
+        <section id="cocina" class="tab-content"><h2 class="text-2xl font-bold mb-4 text-red-800 italic">Monitor Cocina</h2><div id="monitor-cocina" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div></section>
+        <section id="barra" class="tab-content"><h2 class="text-2xl font-bold mb-4 text-blue-800 italic">Monitor Barra</h2><div id="monitor-barra" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div></section>
+        
+        <section id="cuentas" class="tab-content"><div id="contenedor-cuentas" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div></section>
+
+        <section id="reportes" class="tab-content">
+            <div id="stats-reporte" class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 text-center font-black"></div>
+            <div class="bg-white rounded-xl border p-4 shadow-sm overflow-x-auto">
+                <table class="w-full text-sm text-left"><thead class="border-b uppercase"><tr><th>Fecha</th><th>Mesa</th><th>Mesero</th><th>Total</th></tr></thead><tbody id="tabla-reporte" class="divide-y"></tbody></table>
+            </div>
+        </section>
+    </main>
+
+    <div id="area-impresion" style="display:none; font-family: 'Courier New', monospace; width: 80mm;">
+        <center>
+            <h2 style="margin:0;">SAZÓN MEXICANO</h2>
+            <p style="font-size:12px; margin:5px 0;">¡Sabor que llega al corazón!</p>
+            <p id="tkt-fecha" style="font-size:10px;"></p>
+            <hr style="border: 0.5px dashed #000;">
+        </center>
+        <div id="tkt-items" style="font-size:12px; margin:10px 0;"></div>
+        <div id="tkt-total" style="text-align: right; border-top: 1px dashed black; padding-top: 5px; font-size: 14px; font-weight: bold;"></div>
+        <center><p style="font-size:10px; margin-top:20px;">Gracias por su visita<br>Simulador Educativo POS</p></center>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, set, onValue, push, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCd5HHENps9ra-9KIIj4mLd3qGaNiX_C2U",
+            authDomain: "sazonmexicano-5f771.firebaseapp.com",
+            databaseURL: "https://sazonmexicano-5f771-default-rtdb.firebaseio.com",
+            projectId: "sazonmexicano-5f771",
+            storageBucket: "sazonmexicano-5f771.firebasestorage.app",
+            messagingSenderId: "916956537001",
+            appId: "1:916956537001:web:cd280a3b55962aaf61c9b8"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        const MENU = [
+            { id: 1, cat: "🌞 Desayunos", nombre: "Huevos al Gusto", precio: 75, zona: "cocina", desc: "Estrellados, revueltos o divorciados con frijoles y nopal." },
+            { id: 2, cat: "🌞 Desayunos", nombre: "Chilaquiles Sencillos", precio: 90, zona: "cocina", desc: "Salsa verde o roja, crema, queso fresco y cebolla." },
+            { id: 3, cat: "🌞 Desayunos", nombre: "Chilaquiles c/Carne", precio: 120, zona: "cocina", desc: "Con bistec de res o pollo deshebrado." },
+            { id: 4, cat: "🌞 Desayunos", nombre: "Huevos con Machaca", precio: 95, zona: "cocina", desc: "Huevo revuelto con machaca de res, cebolla y chile." },
+            { id: 5, cat: "🌞 Desayunos", nombre: "Hotcakes con Miel", precio: 85, zona: "cocina", desc: "Tres esponjosos hotcakes con miel y fruta." },
+            { id: 6, cat: "🥑 Entradas", nombre: "Guacamole", precio: 90, zona: "cocina", desc: "Preparado al momento con totopos frescos." },
+            { id: 7, cat: "🥑 Entradas", nombre: "Queso Fundido", precio: 95, zona: "cocina", desc: "Con chorizo o champiñones y tortillas." },
+            { id: 8, cat: "🥑 Entradas", nombre: "Sopes (3)", precio: 85, zona: "cocina", desc: "Base de frijol o papa, lechuga y queso." },
+            { id: 9, cat: "🥑 Entradas", nombre: "Flautas de Pollo (3)", precio: 90, zona: "cocina", desc: "Doradas con crema, queso y salsa verde." },
+            { id: 10, cat: "🍲 Sopas", nombre: "Sopa de Fideo", precio: 60, zona: "cocina", desc: "Caldito de jitomate con toque de chile pasilla." },
+            { id: 11, cat: "🍲 Sopas", nombre: "Caldo de Pollo", precio: 80, zona: "cocina", desc: "Con verduras, arroz y pieza de pollo." },
+            { id: 12, cat: "🍲 Sopas", nombre: "Crema de Elote", precio: 75, zona: "cocina", desc: "Con queso panela y epazote." },
+            { id: 13, cat: "🥗 Ensaladas", nombre: "Ensalada de la Casa", precio: 70, zona: "cocina", desc: "Lechugas, jitomate, pepino y aguacate." },
+            { id: 14, cat: "🥗 Ensaladas", nombre: "Ensalada de Nopal", precio: 80, zona: "cocina", desc: "Cebolla morada, cilantro y queso fresco." },
+            { id: 15, cat: "🥘 Platos Fuertes", nombre: "Bistec Mexicana", precio: 130, zona: "cocina", desc: "Arroz, frijoles y tortillas." },
+            { id: 16, cat: "🥘 Platos Fuertes", nombre: "Pechuga Plancha", precio: 125, zona: "cocina", desc: "Ensalada y papas o verduras." },
+            { id: 17, cat: "🥘 Platos Fuertes", nombre: "Enchiladas (3)", precio: 115, zona: "cocina", desc: "Verdes o Rojas con pollo y arroz." },
+            { id: 18, cat: "🥘 Platos Fuertes", nombre: "Tacos (3)", precio: 100, zona: "cocina", desc: "Bistec o Pastor con arroz y frijoles." },
+            { id: 19, cat: "🥘 Platos Fuertes", nombre: "Mole de Pollo", precio: 135, zona: "cocina", desc: "Mole poblano con ajonjolí y arroz." },
+            { id: 20, cat: "🥘 Platos Fuertes", nombre: "Pescado Frito", precio: 140, zona: "cocina", desc: "Filete con arroz, ensalada y papas." },
+            { id: 21, cat: "🍰 Postres", nombre: "Flan Napolitano", precio: 45, zona: "cocina", desc: "" },
+            { id: 22, cat: "🍰 Postres", nombre: "Arroz con Leche", precio: 40, zona: "cocina", desc: "" },
+            { id: 23, cat: "🍰 Postres", nombre: "Pastel Chocolate", precio: 50, zona: "cocina", desc: "" },
+            { id: 24, cat: "🥤 Bebidas", nombre: "Café Americano", precio: 30, zona: "barra", desc: "" },
+            { id: 25, cat: "🥤 Bebidas", nombre: "Café de Olla", precio: 35, zona: "barra", desc: "Piloncillo y canela." },
+            { id: 26, cat: "🥤 Bebidas", nombre: "Té Caliente", precio: 25, zona: "barra", desc: "Manzanilla o Hierbabuena." },
+            { id: 27, cat: "🥤 Bebidas", nombre: "Jugo Naranja", precio: 40, zona: "barra", desc: "" },
+            { id: 28, cat: "🥤 Bebidas", nombre: "Limonada", precio: 35, zona: "barra", desc: "Natural o Mineral." },
+            { id: 29, cat: "🥤 Bebidas", nombre: "Agua Fresca", precio: 30, zona: "barra", desc: "Jamaica u Horchata." },
+            { id: 30, cat: "🥤 Bebidas", nombre: "Michelada", precio: 60, zona: "barra", desc: "Preparada con clamato." }
+        ];
+
+        window.mesas = {}; window.comandaNueva = []; window.mesaActiva = null;
+
+        // --- FIREBASE LISTENERS ---
+        onValue(ref(db, 'mesas'), (s) => { window.mesas = s.val() || {}; renderMapa(); renderCuentas(); if(window.mesaActiva) updateComandaUI(); });
+        onValue(ref(db, 'cocina'), (s) => renderMonitor(s.val(), 'monitor-cocina', 'cocina', 'badge-cocina'));
+        onValue(ref(db, 'barra'), (s) => renderMonitor(s.val(), 'monitor-barra', 'barra', 'badge-barra'));
+        onValue(ref(db, 'ventas'), (s) => renderReportes(s.val()));
+
+        // --- FUNCIONES GLOBALES ---
+        window.showTab = (id) => {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active-btn'));
+            document.getElementById(id).classList.add('active');
+            document.getElementById('btn-'+id).classList.add('active-btn');
+            if(id === 'carta') renderCartaVisual();
+        };
+
+        window.abrirMesa = (id) => {
+            if(!window.mesas[id] && !document.getElementById('nombre-mesero').value) return alert("Por favor, ingresa el nombre del mesero.");
+            window.mesaActiva = id; window.comandaNueva = [];
+            document.getElementById('area-pedido').classList.remove('hidden');
+            document.getElementById('titulo-mesa').innerText = "Mesa " + id;
+            updateComandaUI();
+            const cont = document.getElementById('contenedor-menu');
+            cont.innerHTML = MENU.map(p => `<button onclick="addToComanda(${p.id})" class="bg-white p-2 border rounded shadow-sm text-[10px] font-bold hover:bg-red-50 transition-colors"><span>${p.nombre}</span><br><span class="text-red-700">$${p.precio}</span></button>`).join('');
+        };
+
+        window.addToComanda = (id) => {
+            window.comandaNueva.push({...MENU.find(m => m.id === id), uid: Date.now()});
+            updateComandaUI();
+        };
+
+        window.updateComandaUI = () => {
+            const previo = window.mesas[window.mesaActiva]?.items || [];
+            document.getElementById('comanda-lista').innerHTML = `
+                ${previo.map(i => `<div class="text-stone-400 flex justify-between"><span>${i.nombre}</span><span>$${i.precio}</span></div>`).join('')}
+                ${window.comandaNueva.map((i, idx) => `<div class="font-bold text-red-800 flex justify-between"><span>${i.nombre}*</span><span>$${i.precio} <button onclick="window.comandaNueva.splice(${idx},1);updateComandaUI()" class="ml-1">🗑️</button></span></div>`).join('')}
+            `;
+            const total = previo.reduce((a,b)=>a+b.precio,0) + window.comandaNueva.reduce((a,b)=>a+b.precio,0);
+            document.getElementById('total-display').innerText = `$${total.toFixed(2)}`;
+            document.getElementById('btn-enviar').disabled = window.comandaNueva.length === 0;
+            document.getElementById('btn-enviar').style.background = window.comandaNueva.length ? "#b91c1c" : "#d6d3d1";
+        };
+
+        window.enviarPedido = () => {
+            const mesero = window.mesas[window.mesaActiva]?.mesero || document.getElementById('nombre-mesero').value;
+            const hora = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            const c = window.comandaNueva.filter(i => i.zona === 'cocina');
+            const b = window.comandaNueva.filter(i => i.zona === 'barra');
+
+            if(c.length) push(ref(db, 'cocina'), { mesa: window.mesaActiva, mesero, items: c, hora });
+            if(b.length) push(ref(db, 'barra'), { mesa: window.mesaActiva, mesero, items: b, hora });
+
+            set(ref(db, `mesas/${window.mesaActiva}`), { 
+                mesero, 
+                items: [...(window.mesas[window.mesaActiva]?.items || []), ...window.comandaNueva] 
+            });
+
+            window.comandaNueva = []; window.mesaActiva = null;
+            document.getElementById('area-pedido').classList.add('hidden');
+        };
+
+        window.cobrar = (m) => {
+            const ticket = window.mesas[m];
+            if(!ticket) return;
+
+            const total = ticket.items.reduce((a,b)=>a+b.precio,0);
+            const pagoCon = parseFloat(document.getElementById(`pago-${m}`).value);
+            if(isNaN(pagoCon) || pagoCon < total) return alert("Cantidad insuficiente para el pago.");
+
+            const fecha = new Date().toLocaleString();
+            
+            // Llenar Ticket Visual
+            document.getElementById('tkt-fecha').innerText = fecha;
+            document.getElementById('tkt-items').innerHTML = ticket.items.map(i => `<div style="display:flex; justify-content:space-between;"><span>${i.nombre}</span><span>$${i.precio}</span></div>`).join('');
+            document.getElementById('tkt-total').innerHTML = `TOTAL: $${total.toFixed(2)}<br>PAGO: $${pagoCon.toFixed(2)}<br>CAMBIO: $${(pagoCon - total).toFixed(2)}`;
+
+            // Imprimir
+            document.getElementById('area-impresion').style.display = 'block';
+            window.print();
+            document.getElementById('area-impresion').style.display = 'none';
+
+            // Guardar en Ventas y Limpiar
+            push(ref(db, 'ventas'), { ...ticket, total, mesa: m, fecha });
+            remove(ref(db, `mesas/${m}`));
+        };
+
+        window.despachar = (path, id) => remove(ref(db, `${path}/${id}`));
+        window.cerrarPedido = () => { window.mesaActiva = null; document.getElementById('area-pedido').classList.add('hidden'); };
+
+        // --- RENDERIZADO DE INTERFAZ ---
+        function renderMapa() {
+            const m = document.getElementById('mapa-mesas'); m.innerHTML = "";
+            for(let i=1; i<=10; i++) {
+                const o = window.mesas[i];
+                m.innerHTML += `<button onclick="abrirMesa(${i})" class="p-4 rounded-xl font-bold transition-all ${o?'mesa-ocupada':'mesa-disponible'}">MESA ${i}</button>`;
+            }
+        }
+
+        function renderMonitor(data, elementId, dbPath, badgeId) {
+            const container = document.getElementById(elementId); container.innerHTML = "";
+            const keys = data ? Object.keys(data) : [];
+            document.getElementById(badgeId).innerText = keys.length;
+            keys.forEach(k => {
+                const p = data[k];
+                container.innerHTML += `<div class="bg-white p-4 rounded-xl shadow-lg border-t-4 ${dbPath==='cocina'?'border-red-800':'border-blue-600'}">
+                    <div class="flex justify-between font-black text-xs"><span>MESA ${p.mesa}</span><span>${p.hora}</span></div>
+                    <ul class="my-3 text-xs italic">${p.items.map(i=>`• ${i.nombre}`).join('<br>')}</ul>
+                    <button onclick="despachar('${dbPath}','${k}')" class="w-full py-2 bg-stone-800 text-white rounded font-bold text-xs hover:bg-black transition-colors">COMPLETADO</button>
+                </div>`;
+            });
+        }
+
+        function renderCuentas() {
+            const cont = document.getElementById('contenedor-cuentas'); cont.innerHTML = "";
+            Object.keys(window.mesas).forEach(m => {
+                const total = window.mesas[m].items.reduce((a,b)=>a+b.precio,0);
+                cont.innerHTML += `<div class="bg-white p-6 rounded-2xl shadow-xl border">
+                    <h4 class="font-black text-red-900 text-2xl italic">Mesa ${m}</h4>
+                    <p class="text-[10px] text-stone-400 mb-2 uppercase italic">Mesero: ${window.mesas[m].mesero}</p>
+                    <div class="text-[11px] border-b pb-2 mb-2">${window.mesas[m].items.map(i=>`<div>${i.nombre} $${i.precio}</div>`).join('')}</div>
+                    <div class="flex justify-between font-black text-xl mb-4"><span>TOTAL</span><span>$${total.toFixed(2)}</span></div>
+                    <input type="number" id="pago-${m}" class="w-full border p-2 mb-2 text-center text-lg font-bold" placeholder="Efectivo recibido">
+                    <button onclick="cobrar(${m})" class="w-full bg-emerald-600 text-white py-3 rounded-xl font-black uppercase shadow-md">Imprimir Ticket</button>
+                </div>`;
+            });
+        }
+
+        function renderReportes(data) {
+            const v = data ? Object.values(data) : [];
+            const t = v.reduce((a,b)=>a+b.total,0);
+            document.getElementById('stats-reporte').innerHTML = `
+                <div class="bg-white p-6 rounded-xl shadow-sm border-b-4 border-green-600"><h4>VENTA TOTAL</h4><p class="text-3xl font-black text-green-700">$${t.toFixed(2)}</p></div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border-b-4 border-red-600"><h4>SERVICIOS</h4><p class="text-3xl font-black">${v.length}</p></div>
+            `;
+            document.getElementById('tabla-reporte').innerHTML = v.map(tk => `<tr><td class="py-2 text-[10px]">${tk.fecha}</td><td>Mesa ${tk.mesa}</td><td>${tk.mesero}</td><td class="font-bold">$${tk.total.toFixed(2)}</td></tr>`).reverse().join('');
+        }
+
+        function renderCartaVisual() {
+            const cats = [...new Set(MENU.map(i => i.cat))];
+            document.getElementById('menu-visual-completo').innerHTML = cats.map(c => `
+                <div><h3 class="text-xl font-black text-red-800 border-b-2 border-red-800 mb-4 uppercase italic">${c}</h3>
+                <div class="space-y-4">${MENU.filter(m=>m.cat===c).map(p=>`<div><div class="flex justify-between font-bold text-stone-800"><span>${p.nombre}</span><span>$${p.precio}</span></div><p class="text-[11px] text-stone-500 italic leading-tight">${p.desc}</p></div>`).join('')}</div></div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
